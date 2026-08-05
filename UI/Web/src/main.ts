@@ -40,6 +40,7 @@ import {ToastNoAnimationModule} from "ngx-toastr";
 import {MessageHubService} from "src/app/_services/message-hub.service";
 import {DownloadService} from "./app/shared/_services/download.service";
 import {LibraryService} from "./app/_services/library.service";
+import {provideServiceWorker} from '@angular/service-worker';
 
 const disableAnimations = !('animate' in document.documentElement);
 if (disableAnimations) {
@@ -145,17 +146,23 @@ function bootstrapUser() {
       return accountService.refreshAccount();
     }),
     catchError(() => of(null)),
-    switchMap(() => loadUserLocale(transloco, accountService)),
+    switchMap(() => loadUserLocale(transloco, accountService).pipe(catchError(() => of(null)))),
     switchMap(() => {
       const user = accountService.currentUser();
       if (user) {
-        messageHubService.createHubConnection(user);
+        if (navigator.onLine) {
+          messageHubService.createHubConnection(user);
+        }
         return libraryService.cacheLibraryInfo().pipe(
-          tap(() => downloadService.restoreQueue())
+          tap(() => downloadService.restoreQueue()),
+          catchError(() => of(null))
         );
       }
       return of(null);
     }),
+    // Nothing during startup may prevent the app from rendering. If the network
+    // is unavailable we still boot with whatever is in localStorage.
+    catchError(() => of(null)),
   ));
 }
 
@@ -197,6 +204,10 @@ bootstrapApplication(AppComponent, {
           deps: [PlatformLocation]
         },
         provideHttpClient(withInterceptors([jwtInterceptor, errorInterceptor, clientInfoInterceptor]), withFetch()),
+        provideServiceWorker('ngsw-worker.js', {
+          enabled: environment.production,
+          registrationStrategy: 'registerWhenStable:30000'
+        }),
         provideAppInitializer(() => bootstrapUser()),
         provideZoneChangeDetection(),
         {

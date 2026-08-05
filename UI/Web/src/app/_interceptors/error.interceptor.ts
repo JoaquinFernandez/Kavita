@@ -22,6 +22,15 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         return throwError(() => error);
       }
 
+      // Offline: 0 is a raw network failure, 504 is what ngsw returns for a
+      // request it cannot satisfy from cache. Neither is worth a toast, and
+      // neither is actionable by the user.
+      // Deliberately not gated on navigator.onLine: it reports true on a
+      // captive portal or when only the server is unreachable.
+      if (error.status === 0 || error.status === 504) {
+        return throwError(() => error);
+      }
+
       switch (error.status) {
         case 400:
           handleValidationError(error, toastr);

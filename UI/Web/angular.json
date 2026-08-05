@@ -90,7 +90,8 @@
                   "maximumWarning": "4kb",
                   "maximumError": "30kb"
                 }
-              ]
+              ],
+              "serviceWorker": "ngsw-config.json"
             },
             "proxy": {
               "fileReplacements": [
